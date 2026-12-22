@@ -1,52 +1,53 @@
-const express = require('express');
-const router = express.Router();
+﻿const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const auth = require('../middleware/auth');
+const router = express.Router();
+const roles = ['organizer', 'participant'];
 
-// signup
-router.post('/signup', async (req, res) => {
-  const { name, email, password, role } = req.body;
-  if (!name || !email || !password || !role) {
-    return res.status(400).json({ message: 'Missing fields' });
+function profile({ _id, name, email, role }) {
+  return { id: _id, name, email, role };
+}
+
+function signIn(res, user) {
+  const token = jwt.sign({ id: user._id, role: user.role, version: user.sessionVersion }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  return res.json({ token, user: profile(user) });
+}
+
+function emailOf(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+// Prefer the original spelling for legacy addresses that differ only by case.
+async function lookup(email) {
+  const matches = await User.find({ email }).collation({ locale: 'en', strength: 2 });
+  return matches.length === 1 ? matches[0] : matches.find(u => u.email === email);
+}
+
+router.use(require('./signup')(signIn));
+
+router.post('/login/:role', async (req, res) => {
+  const { role } = req.params;
+  const email = emailOf(req.body?.email);
+  const password = req.body?.password;
+  if (!roles.includes(role) || !email || typeof password !== 'string' || !password) {
+    return res.status(400).json({ message: 'Choose your role and enter your email and password.' });
   }
   try {
-    let user = await User.findOne({ email });
-    if (user) return res.status(400).json({ message: 'Email already registered' });
-
-    const salt = await bcrypt.genSalt(10);
-    const hashed = await bcrypt.hash(password, salt);
-
-    user = new User({ name, email, password: hashed, role });
-    await user.save();
-
-    const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '7d' });
-
-    res.json({ token, user: { id: user._id, name: user.name, email: user.email, role: user.role } });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: 'Server error' });
+    const user = await lookup(email);
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+      return res.status(401).json({ message: 'Email or password didn’t match. Check your email and Caps Lock.' });
+    }
+    if (user.role !== role) {
+      return res.status(403).json({ message: 'This account uses ' + user.role + ' sign-in. Switch roles above.' });
+    }
+    return signIn(res, user);
+  } catch {
+    return res.status(500).json({ message: 'Could not sign in. Please try again.' });
   }
 });
 
-// login
-router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) return res.status(400).json({ message: 'Missing fields' });
-  try {
-    const user = await User.findOne({ email });
-    if (!user) return res.status(400).json({ message: 'Invalid credentials' });
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ message: 'Invalid credentials' });
-
-    const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '7d' });
-
-    res.json({ token, user: { id: user._id, name: user.name, email: user.email, role: user.role } });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+router.get('/me', auth, (req, res) => res.json(profile(req.user)));
 
 module.exports = router;

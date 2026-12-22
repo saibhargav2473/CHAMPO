@@ -44,6 +44,11 @@ router.post('/', auth, (req, res, next) => {
 });
 
 // Get tournaments (with optional filters: sport, location, search)
+function publicTournament(tournament) {
+  const { participants, ...details } = tournament.toObject();
+  return { ...details, participantCount: participants.length };
+}
+
 router.get('/', async (req, res) => {
   try {
     const { sport, location, search, organizerOnly } = req.query;
@@ -55,19 +60,19 @@ router.get('/', async (req, res) => {
       q.organizer = req.query.organizerId;
     }
     const tournaments = await Tournament.find(q).populate('organizer', 'name email');
-    res.json(tournaments);
+    res.json(tournaments.map(publicTournament));
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-// Get tournament by id (with participants)
+// Get public tournament details
 router.get('/:id', async (req, res) => {
   try {
-    const t = await Tournament.findById(req.params.id).populate('organizer', 'name email').populate('participants.userId', 'name email');
+    const t = await Tournament.findById(req.params.id).populate('organizer', 'name email');
     if (!t) return res.status(404).json({ message: 'Not found' });
-    res.json(t);
+    res.json(publicTournament(t));
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });
@@ -118,20 +123,22 @@ router.delete('/:id', auth, ensureRole('organizer'), async (req, res) => {
 // Register for a tournament (participant)
 router.post('/:id/register', auth, ensureRole('participant'), async (req, res) => {
   try {
-    const t = await Tournament.findById(req.params.id);
-    if (!t) return res.status(404).json({ message: 'Not found' });
+    const user = await User.findById(req.user.id).select('name email role');
+    if (!user || user.role !== 'participant') return res.sendStatus(401);
 
-    const already = t.participants.find(p => p.userId && p.userId.toString() === req.user.id);
-    if (already) return res.status(400).json({ message: 'Already registered' });
-
-    const user = await User.findById(req.user.id);
-    t.participants.push({
-      userId: user._id,
-      name: user.name,
-      email: user.email
-    });
-    await t.save();
-    res.json({ message: 'Registered', tournament: t });
+    // Check membership and append in one write, including requests from separate tabs.
+    const t = await Tournament.findOneAndUpdate(
+      { _id: req.params.id, 'participants.userId': { $ne: user._id } },
+      { $push: { participants: { userId: user._id, name: user.name, email: user.email } } },
+      { new: true, runValidators: true }
+    );
+    if (!t) {
+      if (await Tournament.exists({ _id: req.params.id })) {
+        return res.status(400).json({ message: 'Already registered' });
+      }
+      return res.status(404).json({ message: 'Not found' });
+    }
+    res.json({ message: 'Registered', tournament: publicTournament(t) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });

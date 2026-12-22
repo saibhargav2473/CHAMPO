@@ -1,53 +1,92 @@
-import React, { useContext, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import API from '../api';
-import { AuthContext } from '../contexts/AuthContext';
-
-export default function TournamentDetails() {
+﻿import { useContext, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import { Cover, Facts, Registration } from "../components/TournamentCard";
+import { AuthContext } from "../contexts/AuthContext";
+import API from "../api";
+export default function Details() {
   const { id } = useParams();
   const { user } = useContext(AuthContext);
-  const [t, setT] = useState(null);
-
+  const [t, set] = useState(null);
+  const [error, fail] = useState("");
+  const [roster, show] = useState(null);
   useEffect(() => {
-    const load = async () => {
+    let live = true;
+    const path = "/tournaments/" + id;
+    async function load() {
       try {
-        const res = await API.get(`/tournaments/${id}`);
-        setT(res.data);
-      } catch (err) {
-        console.error(err);
+        const { data } = await API.get(path);
+        if (!live) return;
+        set(data);
+        if (user?.role === "organizer" && user.id === data.organizer?._id) {
+          const res = await API.get(path + "/participants");
+          if (live) show(res.data);
+        }
+      } catch {
+        if (live) fail("Unable to load tournament information.");
       }
-    };
+    }
+    set(null);
+    fail("");
+    show(null);
     load();
-  }, [id]);
-
-  if (!t) return <div className="container mx-auto p-6">Loading...</div>;
-
+    return () => {
+      live = false;
+    };
+  }, [id, user]);
+  const manage = user?.role === "organizer" && user.id === t?.organizer?._id;
   return (
-    <div className="container mx-auto p-6">
-      <div className="bg-white rounded shadow p-6">
-        <h2 className="text-2xl font-semibold">{t.title}</h2>
-        {t.imageUrl && <img src={t.imageUrl.startsWith('/uploads') ? `${ 'http://localhost:5000'}${t.imageUrl}` : t.imageUrl} alt={t.title} className="w-full mt-4 max-h-96 object-cover" />}
-        <div className="mt-4">
-          <div className="text-sm text-gray-600">{t.sport} • {new Date(t.date).toLocaleString()}</div>
-          <div className="text-sm text-gray-600">Location: {t.location}</div>
-          <p className="mt-2">{t.description}</p>
-          <div className="mt-4">
-            <div className="font-semibold">Organizer</div>
-            <div>{t.organizer?.name} • {t.organizer?.email}</div>
+    <section className="wrap section">
+      <Link className="inline" to={manage ? "/organizer" : "/tournaments"}>
+        <ArrowLeft /> {manage ? "My tournaments" : "All tournaments"}
+      </Link>
+      {error && <p role="alert">{error}</p>}
+      {!t && !error && <p role="status">Loading tournament…</p>}
+      {t && (
+        <div className="details">
+          <Cover t={t} />
+          <div>
+            <small>{t.sport}</small>
+            <h1>{t.title}</h1>
+            <Facts t={t} />
+            <p className="description">{t.description}</p>
+            <p>
+              Organized by <strong>{t.organizer?.name}</strong>
+              <br />
+              {t.organizer?.email}
+            </p>
+            <Registration
+              t={t}
+              refresh={(participantCount) => set({ ...t, participantCount })}
+            />
           </div>
-
-          {user?.role === 'organizer' && user?.id === t.organizer?._id && (
-            <div className="mt-4">
-              <h4 className="font-semibold">Participants ({t.participants?.length || 0})</h4>
-              <ul className="mt-2">
-                {t.participants?.map(p => (
-                  <li key={p._id} className="text-sm">{p.name} — {p.email}</li>
-                ))}
-              </ul>
-            </div>
-          )}
         </div>
-      </div>
-    </div>
+      )}
+      {manage && roster && (
+        <>
+          <h2>Participants ({roster.length})</h2>
+          {roster.length ? (
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                </tr>
+              </thead>
+              <tbody>
+                {roster.map((p) => (
+                  <tr key={p._id}>
+                    <td>{p.name}</td>
+                    <td>{p.email}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p>No registrations yet.</p>
+          )}
+        </>
+      )}
+    </section>
   );
 }

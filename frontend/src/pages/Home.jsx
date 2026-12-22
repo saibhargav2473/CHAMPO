@@ -1,226 +1,505 @@
+﻿import { createElement, useContext, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  ArrowLeft,
+  ArrowUpRight,
+  ArrowUp,
+  MapPin,
+  Plus,
+  CalendarDays,
+  Search,
+  SlidersHorizontal,
+  LayoutGrid,
+  Users,
+  Check,
+  ChevronDown,
+} from "lucide-react";
+import { AuthContext } from "../contexts/AuthContext";
+import { sports, SportPhoto } from "../components/SportPhoto";
+import API from "../api";
+import "./Home.css";
 
-import { Link } from 'react-router-dom';
-import { Trophy, Users, Calendar, MapPin, ArrowRight, Star } from 'lucide-react';
+const posters = [
+  {
+    sport: "Cricket",
+    image: "/dhoni-follow-through.jpg",
+    alt: "MS Dhoni finishing a helicopter shot with his bat raised high in one hand",
+  },
+  {sport: "Badminton", image: "/badminton.jpg", alt: "Badminton player returning a shot"},
+  {sport: "Football", image: "/chhetri.jpg", alt: "Illustrated poster of Sunil Chhetri playing football"},
+];
+const questions = [
+  [
+    "Can I browse without signing in?",
+    "Yes. Browse the full schedule and open any tournament as a guest. When you register, sign in as a participant and confirm your place on the event page.",
+  ],
+  [
+    "Which account should I choose?",
+    "Choose participant to play, or organizer to publish and manage events. Organizer accounts can’t enter tournaments, including those run by other organizers. Each account needs a unique email address.",
+  ],
+  [
+    "Who can see the player list?",
+    "Only the organizer who created the tournament can open its roster. Other visitors see the number of registered players.",
+  ],
+  [
+    "What does “Demo” mean?",
+    "These are practice listings. You can try the registration flow, but no real match is scheduled.",
+  ],
+];
+
+function Poster({ user }) {
+  const [index, show] = useState(0);
+  const { sport, image, alt } = posters[index];
+  const host = user ? "/" + user.role : "/register?role=organizer";
+  return (
+    <section className="pitch wrap" id="top" aria-label="Sports spotlight">
+      <div className="pitch-copy">
+        <div className="kicker">
+          <i />
+          Local tournaments across India
+        </div>
+        <h1>
+          Find your
+          <br />
+          next <em>game.</em>
+        </h1>
+        <p>
+          Find local tournaments, register to play, or host a competition of your own.
+        </p>
+        <div className="pitch-buttons">
+          <Link className="btn" to="/tournaments">
+            Explore tournaments <ArrowRight />
+          </Link>
+          <Link className="outline" to={host}>
+            {user ? "My dashboard" : "Host a tournament"}
+            <ArrowUpRight />
+          </Link>
+        </div>
+        <div className="poster-controls">
+          <button
+            onClick={() => show((index + posters.length - 1) % posters.length)}
+            aria-label="Previous sport"
+          >
+            <ArrowLeft />
+          </button>
+          <button onClick={() => show((index + 1) % posters.length)} aria-label="Next sport">
+            <ArrowRight />
+          </button>
+          <span aria-hidden="true">
+            0{index + 1} <b>/</b> 03
+          </span>
+          <Link aria-live="polite" to={"/tournaments?sport=" + sport}>
+            {sport}
+            <ArrowUpRight />
+          </Link>
+        </div>
+      </div>
+      <Link
+        className="poster"
+        aria-label={"Explore " + sport + " tournaments"}
+        to={"/tournaments?sport=" + sport}
+      >
+        <img
+          key={sport}
+          src={image}
+          alt={alt}
+          fetchPriority="high"
+          width="1254"
+          height="1254"
+        />
+      </Link>
+    </section>
+  );
+}
+
+const symbols = {
+  Cricket: (
+    <>
+      <path d="m4 17 11-11 4 4-11 11H4zM17 8l5-5" />
+      <circle cx="18" cy="18" r="3" />
+    </>
+  ),
+  Football: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="m12 7 5 4-2 5H9l-2-5zM12 7V2M7 11 2 9m15 2 5-2M9 16l-3 4m9-4 3 4" />
+    </>
+  ),
+  Badminton: (
+    <>
+      <path d="M3 5Q12 2 21 5L15 17H9zM9 17v1a3 3 0 0 0 6 0v-1M9 4l2 13m4-13-2 13M6 10h12" />
+    </>
+  ),
+  Basketball: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M5 5l14 14M5 19 19 5M2 11q10 1 11 11M11 2q1 10 11 11" />
+    </>
+  ),
+  Tennis: (
+    <>
+      <ellipse cx="14" cy="10" rx="6.7" ry="9" transform="rotate(43 14 10)" />
+      <path d="m10 18-8 4 4-8m0 4-4 4" />
+    </>
+  ),
+  Volleyball: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 12Q8 6 13 2m-1 10q6-2 9 4m-9-4q-2 6-9 5M7 4q-2 7 3 11m5-12q0 5 7 9M6 20q6 0 10-7" />
+    </>
+  ),
+};
+function SportRail({ selected, onSelect }) {
+  return (
+    <div className="sport-strip">
+      <div
+        className="wrap"
+        role="group"
+        aria-label="Filter upcoming tournaments by sport"
+      >
+        {["All sports", ...sports].map((s) => (
+          <button
+            key={s}
+            aria-pressed={selected === s}
+            onClick={() => onSelect(s)}
+          >
+            {symbols[s] ? (
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              >
+                {symbols[s]}
+              </svg>
+            ) : (
+              <LayoutGrid />
+            )}
+            {s}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Schedule() {
+  const [events, setEvents] = useState([]);
+  const [status, setStatus] = useState("loading");
+  const [version, retry] = useState(0);
+  const [sport, select] = useState("All sports");
+  const [location, setLocation] = useState("");
+  const [limit, setLimit] = useState(4);
+  const schedule = useRef(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    API.get("/tournaments", { signal: controller.signal, timeout: 12000 })
+      .then(({ data }) => {
+        const today = new Date().setHours(0, 0, 0, 0);
+        setEvents(
+          data
+            .filter((t) => new Date(t.date) >= today)
+            .sort((a, b) => new Date(a.date) - new Date(b.date)),
+        );
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus("error");
+      });
+    return () => controller.abort();
+  }, [version]);
+  const matches = events.filter(
+    (t) =>
+      (sport === "All sports" ||
+        t.sport.toLowerCase() === sport.toLowerCase()) &&
+      (!location || t.location === location),
+  );
+  const locations = [
+    ...new Set(events.map((t) => t.location).filter(Boolean)),
+  ].sort();
+  function pick(s) {
+    select(s);
+    setLimit(4);
+    schedule.current.scrollIntoView({ block: "start" });
+  }
+  return (
+    <section ref={schedule} id="schedule">
+      <SportRail selected={sport} onSelect={pick} />
+      <div className="wrap chapter reveal">
+        <div className="board-heading">
+          <h2>Upcoming tournaments</h2>
+          <label className="state-filter">
+            <MapPin />
+            <select
+              aria-label="Filter by state"
+              value={location}
+              onChange={(e) => {
+                setLocation(e.target.value);
+                setLimit(4);
+              }}
+            >
+              <option value="">All states</option>
+              {locations.map((l) => (
+                <option key={l}>{l}</option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
+          <Link to="/tournaments" className="text-link">
+            View all <ArrowUpRight />
+          </Link>
+        </div>
+        <div aria-live="polite" className="sr-only">
+          {matches.length} upcoming tournaments for {sport} {location}
+        </div>
+        {status === "loading" ? (
+          <p className="empty" role="status">
+            Loading the schedule…
+          </p>
+        ) : status === "error" ? (
+          <div className="empty" role="alert">
+            We couldn’t load the schedule.
+            <button
+              className="outline"
+              onClick={() => {
+                setStatus("loading");
+                retry(version + 1);
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        ) : matches.length ? (
+          <div key={sport + location} className="fixtures">
+            {matches.slice(0, limit).map((t) => {
+              const date = new Date(t.date);
+              return (
+                <Link
+                  className="fixture"
+                  key={t._id}
+                  to={"/tournaments/" + t._id}
+                >
+                  <time dateTime={t.date}>
+                    {date.getDate()}
+                    <span>
+                      {date.toLocaleString("en-IN", { month: "short" })}
+                    </span>
+                  </time>
+                  <div className="thumb">
+                    {t.imageUrl ? (
+                      <img
+                        loading="lazy"
+                        src={new URL(t.imageUrl, API.defaults.baseURL).href}
+                        alt=""
+                      />
+                    ) : (
+                      <SportPhoto sport={t.sport} />
+                    )}
+                  </div>
+                  <div className="event-name">
+                    <small>{t.sport}</small>
+                    <h3>{t.title}</h3>
+                  </div>
+                  <div className="place">
+                    <MapPin />
+                    {t.location}
+                  </div>
+                  <div className="start">
+                    {date.toLocaleTimeString("en-IN", {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </div>
+                  <ArrowUpRight />
+                </Link>
+              );
+            })}
+            {limit < matches.length && (
+              <button
+                className="more outline"
+                onClick={() => setLimit(limit + 4)}
+              >
+                Show more <Plus />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="empty">
+            <CalendarDays />
+            <h3>
+              No upcoming tournaments{" "}
+              {sport !== "All sports" ? "for " + sport : ""}
+            </h3>
+            {location || sport !== "All sports" ? (
+              <button
+                className="outline"
+                onClick={() => {
+                  setLocation("");
+                  pick("All sports");
+                }}
+              >
+                Clear filters
+              </button>
+            ) : (
+              <p>New events will appear as organizers publish them.</p>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Guide({ user }) {
+  const [host, setHost] = useState(user?.role === "organizer");
+  const steps = host
+    ? [
+        [
+          Plus,
+          "Create a tournament",
+          "Choose a sport, state and start time. Add the venue and rules to your description.",
+        ],
+        [
+          CalendarDays,
+          "Publish the listing",
+          "Your tournament appears in the public directory alongside events from other organizers.",
+        ],
+        [
+          Users,
+          "Manage your roster",
+          "Open Details & roster on your dashboard to see who has signed up.",
+        ],
+      ]
+    : [
+        [
+          Search,
+          "Find your sport",
+          "See which competitions are coming up near you. You can explore as a guest.",
+        ],
+        [
+          SlidersHorizontal,
+          "Check the details",
+          "Filter by state and sport, then open an event to see the format, start time and organizer.",
+        ],
+        [
+          Check,
+          "Register to play",
+          "Sign in as a participant, return to the event and select Register to confirm.",
+        ],
+      ];
+  return (
+    <section id="how">
+      <div className="wrap chapter split reveal">
+        <div>
+          <div className="kicker">
+            <i />
+            How it works
+          </div>
+          <h2>Play or host.</h2>
+          <div className="roles" role="group" aria-label="How to use Champo">
+            <button aria-pressed={!host} onClick={() => setHost(false)}>
+              For players
+            </button>
+            <button aria-pressed={host} onClick={() => setHost(true)}>
+              For organizers
+            </button>
+          </div>
+        </div>
+        <div className="steps" key={String(host)}>
+          {steps.map(([Icon, title, description]) => (
+            <div key={title}>
+              {createElement(Icon)}
+              <div>
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </div>
+            </div>
+          ))}
+          {host && user?.role === "participant" ? (
+            <p>Hosting requires a separate organizer account.</p>
+          ) : (
+            <Link
+              className="text-link"
+              to={
+                host
+                  ? user
+                    ? "/organizer"
+                    : "/register?role=organizer"
+                  : "/tournaments"
+              }
+            >
+              {host
+                ? user
+                  ? "Organizer dashboard"
+                  : "Create organizer account"
+                : "Browse tournaments"}
+              <ArrowRight />
+            </Link>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function Home() {
+  const { user } = useContext(AuthContext);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver((entries) =>
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("entered");
+          observer.unobserve(entry.target);
+        }
+      }),
+    );
+    ref.current
+      .querySelectorAll(".reveal")
+      .forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div className="min-h-screen bg-gradient-to-br from-neutral-50 via-white to-neutral-100">
-      {/* Hero Section */}
-      <section className="relative py-20 lg:py-32">
-        <div className="container mx-auto px-6">
-          <div className="text-center max-w-4xl mx-auto">
-            {/* Main Heading */}
-            <h1 className="text-5xl lg:text-7xl font-bold text-neutral-900 mb-6">
-              Host or Join
-              <span className="block text-neutral-700">Epic Tournaments</span>
-            </h1>
-            
-            {/* Subtitle */}
-            <p className="text-xl text-neutral-700 mb-12 leading-relaxed">
-              Create incredible tournaments, manage registrations effortlessly, and discover amazing sporting events in your city. 
-              Connect with athletes and organize unforgettable competitions.
-            </p>
-            
-            {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
-              <Link 
-                to="/register?role=organizer" 
-                className="btn btn-primary btn-lg group hover-scale"
-              >
-                <Trophy className="w-5 h-5" />
-                I'm an Organizer
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </Link>
-              
-              <Link 
-                to="/register?role=participant" 
-                className="btn btn-outline btn-lg group hover-scale"
-              >
-                <Users className="w-5 h-5" />
-                I'm a Participant
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </Link>
-            </div>
-            
-            {/* Stats */}
-            <div className="grid grid-cols-3 gap-8">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-neutral-900 mb-2">500+</div>
-                <div className="text-neutral-700">Tournaments</div>
-              </div>
-              <div className="text-center">
-                <div className="text-3xl font-bold text-neutral-900 mb-2">10K+</div>
-                <div className="text-neutral-700">Athletes</div>
-              </div>
-              <div className="text-center">
-                <div className="text-3xl font-bold text-neutral-900 mb-2">25+</div>
-                <div className="text-neutral-700">Sports</div>
-              </div>
-            </div>
-          </div>
+    <div className="matchday" ref={ref}>
+      <Poster user={user} />
+      <Schedule />
+      <Guide user={user} />
+      <section className="wrap chapter split reveal" id="questions">
+        <h2>Common questions</h2>
+        <div>
+          {questions.map(([q, a]) => (
+            <details key={q} name="help">
+              <summary>
+                {q}
+                <Plus />
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
         </div>
       </section>
-
-      {/* Features Section */}
-      <section className="py-20 bg-white">
-        <div className="container mx-auto px-6">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold text-neutral-900 mb-4">
-              Why Choose Champo?
-            </h2>
-            <p className="text-xl text-neutral-700 max-w-2xl mx-auto">
-              Everything you need to create, manage, and participate in amazing tournaments
-            </p>
-          </div>
-          
-          <div className="grid md:grid-cols-3 gap-8">
-            {/* Feature 1 */}
-            <div className="text-center p-6 hover-lift">
-              <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4 hover-scale">
-                <Trophy className="w-8 h-8 text-neutral-700" />
-              </div>
-              <h3 className="text-xl font-semibold text-neutral-900 mb-3">Easy Tournament Creation</h3>
-              <p className="text-neutral-700">
-                Create tournaments in minutes with our intuitive interface. Set dates, locations, and rules effortlessly.
-              </p>
-            </div>
-            
-            {/* Feature 2 */}
-            <div className="text-center p-6 hover-lift">
-              <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4 hover-scale">
-                <Users className="w-8 h-8 text-neutral-700" />
-              </div>
-              <h3 className="text-xl font-semibold text-neutral-900 mb-3">Smart Registration</h3>
-              <p className="text-neutral-700">
-                Manage participant registrations, track attendance, and communicate with your community seamlessly.
-              </p>
-            </div>
-            
-            {/* Feature 3 */}
-            <div className="text-center p-6 hover-lift">
-              <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4 hover-scale">
-                <Calendar className="w-8 h-8 text-neutral-700" />
-              </div>
-              <h3 className="text-xl font-semibold text-neutral-900 mb-3">Discover Events</h3>
-              <p className="text-neutral-700">
-                Find tournaments in your area, filter by sport, date, or location. Never miss an opportunity to compete.
-              </p>
-            </div>
+      <footer>
+        <div className="wrap">
+          <Link to={user ? "/" + user.role : "/tournaments"} className="finish">
+            {user ? "Open dashboard" : "Find a tournament"}
+            <ArrowUpRight />
+          </Link>
+          <div className="foot">
+            <strong>© {new Date().getFullYear()} Champo</strong>
+            <a href="#schedule">Schedule</a>
+            <a href="#how">How it works</a>
+            {!user && <Link to="/login">Sign in</Link>}
+            <a href="#top">
+              Back to top <ArrowUp />
+            </a>
           </div>
         </div>
-      </section>
-
-      {/* Sports Section */}
-      <section className="py-20 bg-neutral-50">
-        <div className="container mx-auto px-6">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold text-neutral-900 mb-4">
-              Popular Sports
-            </h2>
-            <p className="text-xl text-neutral-700">
-              From basketball to cricket, we support all your favorite sports
-            </p>
-          </div>
-          
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
-            {[
-              { name: 'Basketball', icon: '🏀' },
-              { name: 'Football', icon: '⚽' },
-              { name: 'Cricket', icon: '🏏' },
-              { name: 'Tennis', icon: '🎾' },
-              { name: 'Badminton', icon: '🏸' },
-              { name: 'Volleyball', icon: '🏐' },
-              { name: 'Table Tennis', icon: '🏓' },
-              { name: 'Swimming', icon: '🏊' },
-              { name: 'Athletics', icon: '🏃' },
-              { name: 'Cycling', icon: '🚴' },
-              { name: 'Boxing', icon: '🥊' },
-              { name: 'Martial Arts', icon: '🥋' }
-            ].map((sport, index) => (
-              <div key={index} className="text-center p-4 bg-white rounded-lg shadow-sm hover:shadow-md transition-all duration-300 hover-lift hover-scale">
-                <div className="text-4xl mb-2">{sport.icon}</div>
-                <div className="text-sm font-medium text-neutral-900">{sport.name}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-white">
-  <div className="container mx-auto px-6 text-center">
-    
-    {/* Heading */}
-    <h2 className="text-4xl font-bold text-black mb-4">
-      Ready to Get Started?
-    </h2>
-    
-    {/* Subtext */}
-    <p className="text-xl text-neutral-600 mb-8 max-w-2xl mx-auto">
-      Join thousands of athletes and organizers who are already using <span className="font-semibold">Champo</span> to create amazing sporting experiences.
-    </p>
-    
-    {/* Buttons */}
-    <div className="flex flex-col sm:flex-row gap-4 justify-center">
-      {/* Organizer Button */}
-      <Link 
-        to="/register?role=organizer" 
-        className="px-6 py-3 rounded-xl bg-black text-white font-semibold flex items-center gap-2 
-                   transition transform hover:scale-105 hover:bg-neutral-800"
-      >
-        <Trophy className="w-5 h-5" />
-        Start Organizing
-      </Link>
-
-      {/* Participant Button */}
-      <Link 
-        to="/register?role=participant" 
-        className="px-6 py-3 rounded-xl bg-black text-white font-semibold flex items-center gap-2 
-                   transition transform hover:scale-105 hover:bg-neutral-600"
-      >
-        <Users className="w-5 h-5" />
-        Join Tournaments
-      </Link>
-    </div>
-  </div>
-</section>
-
-
-
-      {/* Footer */}
-      <footer className="mt-16 py-12 bg-white text-black border-t border-neutral-200">
-  <div className="container mx-auto px-6 text-center">
-    
-    {/* Logo */}
-    <div className="flex items-center justify-center gap-3 mb-4">
-      <div className="w-10 h-10 bg-neutral-200 rounded-lg flex items-center justify-center hover-scale">
-        <Trophy className="w-6 h-6 text-black" />
-      </div>
-      <span className="text-2xl font-bold">Champo</span>
-    </div>
-
-    {/* Tagline */}
-    <p className="text-neutral-600 mb-4">
-      Connecting athletes and organizers through amazing tournaments
-    </p>
-
-    {/* Links */}
-    <div className="flex justify-center gap-6 text-sm text-neutral-600 mb-6">
-      <a href="#" className="hover:text-black transition-colors">Privacy Policy</a>
-      <a href="#" className="hover:text-black transition-colors">Terms of Service</a>
-      <a href="#" className="hover:text-black transition-colors">Contact Us</a>
-    </div>
-
-    {/* Copyright */}
-    <p className="text-neutral-500 text-xs">
-      © {new Date().getFullYear()} Champo. All rights reserved.
-    </p>
-
-  </div>
-</footer>
-
-
-
+      </footer>
     </div>
   );
 }
