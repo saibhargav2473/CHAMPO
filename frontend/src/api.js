@@ -1,7 +1,9 @@
 import axios from 'axios';
 
 const API = axios.create({
-  baseURL:  'https://champo-backend.onrender.com/api',
+  baseURL: import.meta.env.DEV
+    ? 'http://localhost:5000/api'
+    : 'https://champo-backend.onrender.com/api',
   headers: {
     'Content-Type': 'application/json'
   }
